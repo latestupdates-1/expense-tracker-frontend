@@ -12,6 +12,13 @@ WORKDIR /app
 # Set production environment
 ENV NODE_ENV="production"
 
+# Backend origin used by the Next.js server: `/api/*` proxy rewrites and
+# Server Component API calls. Next.js evaluates this at BUILD time, so it must
+# be passed as a Docker build arg (see `[build.args]` in fly.toml or
+# `fly deploy --build-arg NEXT_PUBLIC_API_URL=https://myfinance-backend.fly.dev`).
+ARG NEXT_PUBLIC_API_URL=http://localhost:3000
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+
 # Install pnpm
 ARG PNPM_VERSION=10.25.0
 RUN npm install -g pnpm@$PNPM_VERSION

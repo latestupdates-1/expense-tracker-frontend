@@ -10,7 +10,13 @@
  * `{ success: false, message, errors? }`.
  */
 
-export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+/**
+ * Browser requests are made to the frontend's own origin (`/api/v1/...`).
+ * `next.config.ts` rewrites `/api/*` to the backend, so auth cookies are
+ * first-party and production needs no CORS or Public Suffix List workarounds.
+ * Server Components use the absolute backend URL directly.
+ */
+export const API_BASE_URL = "";
 
 interface ApiSuccess<T> {
   success: true;

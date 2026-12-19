@@ -19,11 +19,40 @@ configured in this package yet.
 
 ### Environment
 
-| Variable              | Default                 | Purpose                                                    |
-| --------------------- | ----------------------- | ---------------------------------------------------------- |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:3000` | Backend API base URL used by browser requests              |
-| `API_URL`             | falls back to `NEXT_PUBLIC_API_URL` | Optional server-only API base URL for session checks |
-| `NEXT_PUBLIC_LOCALE`  | `en-US`                 | Locale used for grouping/symbol placement                  |
+| Variable              | Default                              | Purpose                                                                 |
+| --------------------- | ------------------------------------ | ----------------------------------------------------------------------- |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:3000`              | Backend origin for the Next.js `/api/*` proxy and server-side API calls. Baked in at **build time** (Docker build arg) |
+| `API_URL`             | falls back to `NEXT_PUBLIC_API_URL`  | Optional server-only runtime override for Server Component API calls     |
+| `NEXT_PUBLIC_LOCALE`  | `en-US`                              | Locale used for grouping/symbol placement                               |
+
+Browser API calls go to same-origin `/api/v1/...` URLs; `next.config.ts`
+rewrites `/api/*` to the backend origin. This keeps the HttpOnly auth cookies
+first-party (no CORS, loopback/Private Network Access, or third-party cookie
+issues) while the backend still checks the browser `Origin` against its
+`FRONTEND_URL` for CSRF protection.
+
+### Production deployment (Fly.io)
+
+Next.js resolves `NEXT_PUBLIC_API_URL` during `next build`, so a runtime-only
+Fly secret is not enough. The Dockerfile accepts it as a build arg, and
+`fly.toml` sets it for production:
+
+```toml
+[build.args]
+  NEXT_PUBLIC_API_URL = "https://myfinance-backend.fly.dev"
+```
+
+After changing this value, deploy with a rebuild (`fly deploy --remote-only`;
+a plain `fly secrets set NEXT_PUBLIC_API_URL=...` will not update the built
+bundle). On the backend, set
+`FRONTEND_URL=https://myfinance.fly.dev` so its CSRF `Origin`/`Referer` checks
+accept the production frontend. The runtime `NEXT_PUBLIC_API_URL` Fly secret is
+now redundant but harmless; `API_URL` can still override the backend origin
+for server-side calls.
+
+For local development no proxy env is required: the default rewrite forwards
+`/api/*` from `http://localhost:3001` to `http://localhost:3000`, and the
+backend's `FRONTEND_URL` must include `http://localhost:3001`.
 
 Every amount uses the signed-in user's saved currency (set during onboarding
 and changeable in Settings), threaded through `CurrencyProvider` from the
