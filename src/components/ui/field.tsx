@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /** Shared text input styling used by auth, onboarding and settings forms. */
 export const inputClassName =
-  "focus-ring h-11 w-full rounded-input border border-line bg-surface px-3.5 text-[15px] text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-line-strong focus:border-brand disabled:cursor-not-allowed disabled:bg-subtle-strong disabled:text-ink-secondary disabled:opacity-70";
+  "focus-ring h-11 w-full rounded-input border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-muted transition-colors duration-150 hover:border-line-strong focus:border-brand disabled:cursor-not-allowed disabled:bg-subtle-strong disabled:text-ink-secondary disabled:opacity-70 sm:text-[15px]";
 
 /** Error border treatment layered on top of `inputClassName`. */
 export const errorInputClassName =
@@ -32,6 +32,8 @@ interface FieldProps {
   /** Validation message; replaces the hint and is announced as an alert. */
   error?: string;
   optional?: boolean;
+  /** Optional control aligned to the right of the label row (for example "Forgot password?"). */
+  labelAction?: ReactNode;
   className?: string;
   children: (control: FieldControlProps) => ReactNode;
 }
@@ -47,6 +49,7 @@ export function Field({
   hint,
   error,
   optional = false,
+  labelAction,
   className,
   children,
 }: FieldProps) {
@@ -56,12 +59,15 @@ export function Field({
 
   return (
     <div className={className}>
-      <label htmlFor={id} className="block text-sm font-medium text-ink">
-        {label}
-        {optional ? (
-          <span className="ml-1.5 text-[13px] font-normal text-ink-secondary">Optional</span>
-        ) : null}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
+          {label}
+          {optional ? (
+            <span className="ml-1.5 text-[13px] font-normal text-ink-secondary">Optional</span>
+          ) : null}
+        </label>
+        {labelAction}
+      </div>
       <div className="mt-1.5">
         {children({
           id,

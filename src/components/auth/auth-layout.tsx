@@ -1,29 +1,32 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { BrandLogo } from "@/components/layout/brand-logo";
 
-import { AuthBrandPanel } from "./auth-brand-panel";
-
 /**
- * Split-screen auth shell:
- *   - `<768px`  no split screen: compact logo header above the form.
- *   - `768px+`  brand panel (narrower on tablet) beside a form column that
- *               centers content up to 420px wide.
+ * Shared auth shell for `/login`, `/signup` and `/forgot-password`.
+ * Canvas background, a quiet top-left brand link home, and one 420px card
+ * centered horizontally (vertically centered on desktop with 48px minimum
+ * top padding; top-aligned with 24px top padding on mobile).
  */
 export function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-dvh bg-canvas md:grid md:grid-cols-[minmax(0,38%)_minmax(0,62%)] lg:grid-cols-[minmax(0,45%)_minmax(0,55%)]">
-      <AuthBrandPanel />
-
-      <div className="flex min-h-dvh flex-col px-5 py-5 sm:px-6 md:px-8 md:py-8 lg:px-12 lg:py-10">
-        <div className="md:hidden">
+    <div className="flex min-h-dvh flex-col bg-canvas">
+      <header className="px-4 pt-4 sm:px-6 sm:pt-6">
+        <Link
+          href="/"
+          aria-label="My Finance home"
+          className="focus-ring inline-flex min-h-11 items-center rounded-control px-1 -ml-1"
+        >
           <BrandLogo />
-        </div>
+        </Link>
+      </header>
 
-        <main className="flex flex-1 items-start justify-center py-8 md:items-center md:py-10">
-          <div className="w-full max-w-[420px]">{children}</div>
-        </main>
-      </div>
+      <main className="flex flex-1 items-start justify-center px-4 pb-10 pt-6 md:items-center md:pb-12 md:pt-12">
+        <div className="w-full max-w-[420px] rounded-card border border-line bg-surface p-6 min-[480px]:p-8">
+          {children}
+        </div>
+      </main>
     </div>
   );
 }

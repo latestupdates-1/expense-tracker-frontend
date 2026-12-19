@@ -36,6 +36,9 @@ interface ApiFailure {
   message: string;
   errors?: ApiErrorDetail[];
   code?: string;
+  /** Structured error context (for example `attemptsRemaining`, `retryAfterSeconds`). */
+  data?: Record<string, unknown>;
+  retryAfterSeconds?: number;
 }
 
 /** Status `0` represents a request that never reached the server. */
@@ -50,6 +53,18 @@ export function isAbortError(error: unknown): boolean {
   );
 }
 
+function readNonNegativeInteger(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0
+    ? Math.floor(value)
+    : undefined;
+}
+
+function readPositiveNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+}
+
 export class ApiError extends Error {
   readonly status: number;
   readonly fieldErrors?: Record<string, string>;
@@ -57,6 +72,12 @@ export class ApiError extends Error {
   readonly code?: string;
   /** Raw `errors` entries, preserving per-row `index` values for bulk endpoints. */
   readonly details?: ApiErrorDetail[];
+  /** Raw `data` object from an error envelope, when present. */
+  readonly data?: Record<string, unknown>;
+  /** Remaining code attempts from auth OTP failures (`data.attemptsRemaining`). */
+  readonly attemptsRemaining?: number;
+  /** Seconds before an auth rate limit or cooldown clears (`data.retryAfterSeconds`). */
+  readonly retryAfterSeconds?: number;
 
   constructor(
     message: string,
@@ -64,6 +85,8 @@ export class ApiError extends Error {
     fieldErrors?: Record<string, string>,
     code?: string,
     details?: ApiErrorDetail[],
+    data?: Record<string, unknown>,
+    retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -71,6 +94,11 @@ export class ApiError extends Error {
     this.fieldErrors = fieldErrors;
     this.code = code;
     this.details = details;
+    this.data = data;
+    this.attemptsRemaining = readNonNegativeInteger(data?.attemptsRemaining);
+    this.retryAfterSeconds =
+      readPositiveNumber(data?.retryAfterSeconds) ??
+      readPositiveNumber(retryAfterSeconds);
   }
 }
 
@@ -100,8 +128,12 @@ export function refreshSession(): Promise<boolean> {
 
 const NO_REFRESH_PATHS = [
   "/api/v1/auth/login",
+  "/api/v1/auth/login/verify-otp",
+  "/api/v1/auth/login/resend-otp",
   "/api/v1/auth/refresh",
   "/api/v1/auth/register",
+  "/api/v1/auth/forgot-password",
+  "/api/v1/auth/reset-password",
   "/api/v1/auth/logout",
 ];
 
@@ -174,16 +206,28 @@ export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T
             plainErrors.map((error) => [error.field, error.message]),
           )
         : undefined;
-    const code =
+    const rawData = failure?.data;
+    const data =
+      typeof rawData === "object" && rawData !== null && !Array.isArray(rawData)
+        ? rawData
+        : undefined;
+    const topLevelCode =
       typeof failure?.code === "string" && failure.code.trim()
         ? failure.code.trim()
         : undefined;
+    const dataCode =
+      typeof data?.code === "string" && data.code.trim()
+        ? data.code.trim()
+        : undefined;
+    const code = topLevelCode ?? dataCode;
     throw new ApiError(
       failure?.message ?? "Request failed",
       response.status,
       fieldErrors,
       code,
       details,
+      data,
+      failure?.retryAfterSeconds,
     );
   }
 

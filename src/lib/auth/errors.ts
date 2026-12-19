@@ -47,16 +47,45 @@ export function isUnauthorizedError(error: unknown): boolean {
   return asApiError(error)?.status === 401;
 }
 
-export function mapLoginError(error: unknown): FriendlyError {
+/* -------------------------------------------------------------------------- */
+/* Two-step login and password reset                                          */
+/* -------------------------------------------------------------------------- */
+
+export const AUTH_NETWORK_ERROR_MESSAGE =
+  "Network error. Check your connection and try again.";
+export const INVALID_CREDENTIALS_MESSAGE = "Invalid email or password.";
+export const EMAIL_SEND_FAILED_MESSAGE =
+  "We couldn't send your verification code. Please try again in a moment.";
+export const OTP_SESSION_EXPIRED_MESSAGE =
+  "Your verification session expired. Please sign in again.";
+export const OTP_TOO_MANY_ATTEMPTS_MESSAGE =
+  "Too many incorrect attempts. Please sign in again.";
+export const OTP_VERIFY_ERROR_MESSAGE = "Couldn't verify the code. Please try again.";
+export const RESET_CODE_INVALID_MESSAGE =
+  "That code is invalid or has expired. Request a new one if needed.";
+export const RESEND_GENERIC_ERROR_MESSAGE = "Couldn't send a new code. Please try again.";
+export const FORGOT_PASSWORD_GENERIC_ERROR_MESSAGE =
+  "We couldn't send a code right now. Please try again in a moment.";
+export const RESET_PASSWORD_GENERIC_ERROR_MESSAGE =
+  "We couldn't reset your password right now. Please try again in a moment.";
+
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
+
+function retryAfterFrom(apiError: ApiError): number {
+  return Math.max(1, Math.ceil(apiError.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS));
+}
+
+export interface LoginErrorMapping extends FriendlyError {
+  /** Set for 429 responses; the caller shows a live countdown until it expires. */
+  rateLimitSeconds?: number;
+}
+
+export function mapLoginError(error: unknown): LoginErrorMapping {
   const apiError = asApiError(error);
   if (!apiError) return { message: GENERIC_ERROR_MESSAGE };
 
-  if (apiError.status === 0) return { message: NETWORK_ERROR_MESSAGE };
-  if (apiError.status === 401) {
-    return {
-      message: "The email or password you entered is incorrect. Please try again.",
-    };
-  }
+  if (apiError.status === 0) return { message: AUTH_NETWORK_ERROR_MESSAGE };
+  if (apiError.status === 401) return { message: INVALID_CREDENTIALS_MESSAGE };
   if (apiError.status === 400) {
     const fieldErrors = pickFieldErrors(apiError, ["email", "password"]);
     return {
@@ -65,8 +94,130 @@ export function mapLoginError(error: unknown): FriendlyError {
     };
   }
   if (apiError.status === 403) return { message: ORIGIN_ERROR_MESSAGE };
-  if (apiError.status === 429) return { message: RATE_LIMIT_ERROR_MESSAGE };
+  if (apiError.status === 429) {
+    return { message: "", rateLimitSeconds: retryAfterFrom(apiError) };
+  }
+  if (apiError.status === 503 || apiError.code === "EMAIL_SEND_FAILED") {
+    return { message: EMAIL_SEND_FAILED_MESSAGE };
+  }
   return { message: GENERIC_ERROR_MESSAGE };
+}
+
+export type VerifyOtpErrorMapping =
+  | { kind: "invalid"; attemptsRemaining: number }
+  | { kind: "expired" }
+  | { kind: "too-many-attempts" }
+  | { kind: "rate-limited"; retryAfterSeconds: number }
+  | { kind: "error"; message: string };
+
+export function mapVerifyOtpError(error: unknown): VerifyOtpErrorMapping {
+  const apiError = asApiError(error);
+  if (!apiError) return { kind: "error", message: OTP_VERIFY_ERROR_MESSAGE };
+
+  if (apiError.status === 0 || apiError.status >= 500) {
+    return { kind: "error", message: OTP_VERIFY_ERROR_MESSAGE };
+  }
+  if (apiError.code === "OTP_INVALID" || (apiError.status === 400 && apiError.attemptsRemaining !== undefined)) {
+    return {
+      kind: "invalid",
+      attemptsRemaining:
+        apiError.attemptsRemaining !== undefined
+          ? Math.max(0, apiError.attemptsRemaining)
+          : 1,
+    };
+  }
+  if (apiError.code === "OTP_TOO_MANY_ATTEMPTS") {
+    return { kind: "too-many-attempts" };
+  }
+  if (apiError.code === "CHALLENGE_EXPIRED" || apiError.status === 401) {
+    return { kind: "expired" };
+  }
+  if (apiError.status === 429) {
+    return { kind: "rate-limited", retryAfterSeconds: retryAfterFrom(apiError) };
+  }
+  return { kind: "error", message: OTP_VERIFY_ERROR_MESSAGE };
+}
+
+export type ResendOtpErrorMapping =
+  | { kind: "cooldown"; retryAfterSeconds: number }
+  | { kind: "limit" }
+  | { kind: "expired" }
+  | { kind: "error"; message: string };
+
+export function mapResendOtpError(error: unknown): ResendOtpErrorMapping {
+  const apiError = asApiError(error);
+  if (!apiError) return { kind: "error", message: RESEND_GENERIC_ERROR_MESSAGE };
+
+  if (apiError.code === "OTP_RESEND_LIMIT") return { kind: "limit" };
+  if (apiError.code === "OTP_RESEND_COOLDOWN") {
+    return { kind: "cooldown", retryAfterSeconds: retryAfterFrom(apiError) };
+  }
+  if (apiError.code === "CHALLENGE_EXPIRED" || apiError.status === 401) {
+    return { kind: "expired" };
+  }
+  if (apiError.status === 429 && apiError.retryAfterSeconds !== undefined) {
+    return { kind: "cooldown", retryAfterSeconds: retryAfterFrom(apiError) };
+  }
+  if (apiError.code === "EMAIL_SEND_FAILED" || apiError.status === 503) {
+    return { kind: "error", message: EMAIL_SEND_FAILED_MESSAGE };
+  }
+  return { kind: "error", message: RESEND_GENERIC_ERROR_MESSAGE };
+}
+
+export function mapForgotPasswordError(error: unknown): LoginErrorMapping {
+  const apiError = asApiError(error);
+  if (!apiError) return { message: GENERIC_ERROR_MESSAGE };
+
+  if (apiError.status === 0) return { message: AUTH_NETWORK_ERROR_MESSAGE };
+  if (apiError.status === 400) {
+    const fieldErrors = pickFieldErrors(apiError, ["email"]);
+    return {
+      message: "Please check the highlighted fields and try again.",
+      fieldErrors,
+    };
+  }
+  if (apiError.status === 403) return { message: ORIGIN_ERROR_MESSAGE };
+  if (apiError.status === 429) {
+    return { message: "", rateLimitSeconds: retryAfterFrom(apiError) };
+  }
+  return { message: FORGOT_PASSWORD_GENERIC_ERROR_MESSAGE };
+}
+
+export type ResetPasswordErrorMapping =
+  | { kind: "code-invalid" }
+  | { kind: "fields"; message: string; fieldErrors: Record<string, string> }
+  | { kind: "rate-limited"; retryAfterSeconds: number }
+  | { kind: "error"; message: string };
+
+export function mapResetPasswordError(error: unknown): ResetPasswordErrorMapping {
+  const apiError = asApiError(error);
+  if (!apiError) {
+    return { kind: "error", message: RESET_PASSWORD_GENERIC_ERROR_MESSAGE };
+  }
+
+  if (apiError.status === 0) {
+    return { kind: "error", message: AUTH_NETWORK_ERROR_MESSAGE };
+  }
+  if (apiError.code === "RESET_CODE_INVALID") return { kind: "code-invalid" };
+  if (apiError.status === 429) {
+    return { kind: "rate-limited", retryAfterSeconds: retryAfterFrom(apiError) };
+  }
+  if (apiError.status === 400) {
+    const fieldErrors = pickFieldErrors(apiError, ["code", "newPassword", "email"]);
+    if (fieldErrors) {
+      return {
+        kind: "fields",
+        message: "Please check the highlighted fields and try again.",
+        fieldErrors,
+      };
+    }
+    return { kind: "error", message: RESET_PASSWORD_GENERIC_ERROR_MESSAGE };
+  }
+  if (apiError.status === 403) return { kind: "error", message: ORIGIN_ERROR_MESSAGE };
+  if (apiError.status >= 500) {
+    return { kind: "error", message: RESET_PASSWORD_GENERIC_ERROR_MESSAGE };
+  }
+  return { kind: "error", message: RESET_PASSWORD_GENERIC_ERROR_MESSAGE };
 }
 
 export function mapRegisterError(error: unknown): FriendlyError {

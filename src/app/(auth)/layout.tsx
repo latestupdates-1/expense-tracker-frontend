@@ -4,8 +4,9 @@ import { AuthLayout } from "@/components/auth/auth-layout";
 import { requireGuest } from "@/lib/auth/server";
 
 /**
- * Auth route group (`/login`, `/signup`). Reads the session cookie on the
- * server, so request-time rendering is required under Cache Components.
+ * Auth route group (`/login`, `/signup`, `/forgot-password`). Reads the
+ * session cookie on the server, so request-time rendering is required under
+ * Cache Components.
  */
 export const instant = false;
 

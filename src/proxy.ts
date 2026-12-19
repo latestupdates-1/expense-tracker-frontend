@@ -183,6 +183,7 @@ export const config = {
     "/",
     "/login",
     "/signup",
+    "/forgot-password",
     "/onboarding",
     "/dashboard/:path*",
     "/transactions/:path*",
