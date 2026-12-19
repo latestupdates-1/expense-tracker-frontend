@@ -14,6 +14,8 @@ interface PasswordInputProps extends Omit<ComponentProps<"input">, "id" | "type"
   optional?: boolean;
   /** Extra element IDs that describe the input (for example the requirements list). */
   extraDescribedBy?: string;
+  /** Optional control aligned to the right of the label row (for example "Forgot password?"). */
+  labelAction?: ReactNode;
 }
 
 /**
@@ -28,13 +30,21 @@ export function PasswordInput({
   hint,
   optional,
   extraDescribedBy,
+  labelAction,
   ...inputProps
 }: PasswordInputProps) {
   const [visible, setVisible] = useState(false);
   const toggleLabel = visible ? "Hide password" : "Show password";
 
   return (
-    <Field id={id} label={label} error={error} hint={hint} optional={optional}>
+    <Field
+      id={id}
+      label={label}
+      error={error}
+      hint={hint}
+      optional={optional}
+      labelAction={labelAction}
+    >
       {(control) => {
         const describedBy =
           [control["aria-describedby"], extraDescribedBy].filter(Boolean).join(" ") || undefined;
@@ -53,8 +63,10 @@ export function PasswordInput({
               type="button"
               onClick={() => setVisible((current) => !current)}
               aria-label={toggleLabel}
+              aria-pressed={visible}
               title={toggleLabel}
-              className="focus-ring absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-input text-ink-secondary transition-colors duration-150 hover:text-ink"
+              disabled={inputProps.disabled}
+              className="focus-ring absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-input text-ink-secondary transition-colors duration-150 hover:text-ink disabled:cursor-not-allowed disabled:opacity-60"
             >
               {visible ? (
                 <EyeOff className="size-[18px]" aria-hidden="true" />

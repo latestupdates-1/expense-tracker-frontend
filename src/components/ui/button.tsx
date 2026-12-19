@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 type ButtonVariant = "primary" | "secondary" | "ghost";
-type ButtonSize = "md" | "sm";
+type ButtonSize = "lg" | "md" | "sm";
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
@@ -14,6 +14,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 
 // 44px minimum touch target on mobile, compact height from `sm` up.
 const SIZE_CLASSES: Record<ButtonSize, string> = {
+  lg: "h-11 px-4 text-sm",
   md: "h-11 px-4 text-sm sm:h-10",
   sm: "h-11 px-3 text-sm sm:h-9",
 };

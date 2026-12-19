@@ -105,8 +105,9 @@ export async function requireOnboardingUser(): Promise<AuthUser> {
 }
 
 /**
- * Guard for `/login` and `/signup`: users who already have a valid session
- * are sent to the right place instead of seeing the auth forms again.
+ * Guard for `/login`, `/signup` and `/forgot-password`: users who already
+ * have a valid session are sent to the right place instead of seeing the auth
+ * forms again.
  */
 export async function requireGuest(): Promise<void> {
   const session = await getSession();

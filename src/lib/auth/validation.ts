@@ -136,6 +136,54 @@ export function validateSignup(values: SignupValues): SignupErrors {
 }
 
 /* -------------------------------------------------------------------------- */
+/* Verification codes                                                         */
+/* -------------------------------------------------------------------------- */
+
+export const OTP_LENGTH = 6;
+
+/** Keeps digits only and caps the value at six digits. */
+export function sanitizeOtpCode(value: string): string {
+  return value.replace(/\D+/g, "").slice(0, OTP_LENGTH);
+}
+
+export function isOtpComplete(value: string): boolean {
+  return /^\d{6}$/.test(value);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Password reset                                                             */
+/* -------------------------------------------------------------------------- */
+
+export interface ResetPasswordValues {
+  code: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export type ResetPasswordErrors = Partial<Record<keyof ResetPasswordValues, string>>;
+
+export function validateResetPassword(values: ResetPasswordValues): ResetPasswordErrors {
+  const errors: ResetPasswordErrors = {};
+
+  if (!values.code) {
+    errors.code = "Enter the 6-digit code from your email";
+  } else if (!isOtpComplete(values.code)) {
+    errors.code = "Enter the 6-digit code from your email";
+  }
+
+  const passwordError = validatePassword(values.newPassword);
+  if (passwordError) errors.newPassword = passwordError;
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = "Please confirm your new password";
+  } else if (values.confirmPassword !== values.newPassword) {
+    errors.confirmPassword = "Passwords don't match";
+  }
+
+  return errors;
+}
+
+/* -------------------------------------------------------------------------- */
 /* Password strength                                                          */
 /* -------------------------------------------------------------------------- */
 

@@ -13,6 +13,7 @@ import { validateSignup, type SignupErrors } from "@/lib/auth/validation";
 
 import { AuthFormField } from "./auth-form-field";
 import { AuthHeading } from "./auth-heading";
+import { authLinkClassName } from "./auth-link";
 import { PasswordInput } from "./password-input";
 import { PasswordRequirements } from "./password-requirements";
 
@@ -138,7 +139,7 @@ export function SignupForm() {
         />
       ) : null}
 
-      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
         <AuthFormField
           id={NAME_ID}
           name="name"
@@ -200,6 +201,7 @@ export function SignupForm() {
 
         <Button
           type="submit"
+          size="lg"
           disabled={submitting}
           aria-busy={submitting || undefined}
           className="w-full font-semibold"
@@ -215,12 +217,9 @@ export function SignupForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-ink-secondary">
-        Already have an account?{" "}
-        <Link
-          href="/login"
-          className="focus-ring rounded-sm font-medium text-brand-strong underline-offset-4 hover:underline"
-        >
+      <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1 text-center text-sm text-ink-secondary">
+        <span>Already have an account?</span>
+        <Link href="/login" className={authLinkClassName}>
           Sign in
         </Link>
       </p>
