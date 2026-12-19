@@ -7,6 +7,9 @@ app = 'myfinance'
 primary_region = 'lhr'
 
 [build]
+  [build.args]
+    NEXT_PUBLIC_API_URL = "https://myfinance-backend.fly.dev"
+
 [http_service]
   internal_port = 3000
   force_https = true
